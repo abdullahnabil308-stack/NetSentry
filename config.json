@@ -1,0 +1,9 @@
+{
+    "detection": {
+        "port_scan_threshold": 3,
+        "syn_threshold": 100,
+        "icmp_threshold": 100,
+        "window_seconds": 10
+    },
+    "log_dir": "logs"
+}
