@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NetSentry | Security Operations</title>
+<style>
+:root {
+  --bg:#080d18; --panel:#101827; --panel2:#141f30;
+  --border:#243249; --text:#e8eef8; --muted:#8493aa;
+  --cyan:#25c6d9; --green:#35d49a; --red:#ff5d70;
+  --yellow:#f5b942; --blue:#638cff;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+font-family:Inter,Segoe UI,Arial,sans-serif}
+.layout{display:flex;min-height:100vh}
+.sidebar{width:235px;background:#0c1422;border-right:1px solid var(--border);
+padding:26px 17px;flex-shrink:0}
+.brand{font-size:21px;font-weight:800;letter-spacing:1px}
+.brand span{color:var(--cyan)}
+.brand-sub{font-size:10px;color:var(--muted);letter-spacing:2px;margin-top:5px}
+.nav-title{font-size:10px;color:var(--muted);margin:38px 10px 12px;letter-spacing:1.5px}
+.nav-item{padding:12px 13px;border-radius:8px;color:#aab8ca;
+font-size:13px;margin:5px 0}
+.nav-item.active{background:#173044;color:var(--cyan);border:1px solid #24506a}
+.sidebar-bottom{margin-top:65px;padding:13px;border:1px solid var(--border);
+border-radius:9px;font-size:11px;color:var(--muted);line-height:1.8}
+.main{flex:1;min-width:0;padding:30px 34px}
+.topbar{display:flex;justify-content:space-between;align-items:center;
+gap:15px;margin-bottom:30px}
+h1{font-size:24px;margin:0 0 7px}
+.subtitle{font-size:12px;color:var(--muted)}
+.status{display:flex;align-items:center;gap:9px;background:#102a27;
+border:1px solid #205344;padding:10px 14px;border-radius:20px;
+font-size:12px;color:var(--green)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);
+box-shadow:0 0 10px var(--green)}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--border);
+border-radius:12px;padding:20px;min-width:0}
+.card-label{font-size:12px;color:var(--muted)}
+.card-value{font-size:30px;font-weight:750;margin:15px 0 7px}
+.card-note{font-size:11px;color:var(--muted)}
+.cyan{color:var(--cyan)} .red{color:var(--red)}
+.yellow{color:var(--yellow)} .green{color:var(--green)}
+.section-grid{display:grid;grid-template-columns:1fr 1.5fr;gap:16px;margin-top:20px}
+.section-title{font-size:15px;font-weight:700;margin-bottom:20px}
+.bar-row{display:grid;grid-template-columns:75px 1fr 25px;gap:10px;
+align-items:center;margin:20px 0;font-size:12px;color:var(--muted)}
+.bar{height:8px;background:#202c3e;border-radius:8px;overflow:hidden}
+.fill{height:100%;border-radius:8px;width:0;transition:width .4s}
+.fill.high{background:var(--red)} .fill.medium{background:var(--yellow)}
+.fill.low{background:var(--green)}
+.telemetry{color:var(--muted);font-size:12px;line-height:1.8}
+.table-card{margin-top:20px}
+.table-head{display:flex;justify-content:space-between;align-items:center;
+gap:12px;margin-bottom:18px}
+.filters{display:flex;gap:7px;flex-wrap:wrap}
+.filter{background:#172235;border:1px solid var(--border);color:#aab8ca;
+padding:7px 12px;border-radius:7px;font-size:11px;cursor:pointer}
+.filter.active{border-color:var(--cyan);color:var(--cyan)}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}
+th{font-size:10px;color:var(--muted);font-weight:600;padding:12px;
+border-bottom:1px solid var(--border)}
+td{font-size:12px;padding:15px 12px;border-bottom:1px solid #1d293a}
+tbody tr:hover{background:#142033}
+.pill{padding:5px 9px;border-radius:5px;font-size:10px;font-weight:700}
+.pill.HIGH{background:#401f2a;color:#ff8290}
+.pill.MEDIUM{background:#3b3020;color:#f5c66b}
+.pill.LOW{background:#17362e;color:#63dcb0}
+.empty{text-align:center;color:var(--muted);padding:30px}
+.footer{margin-top:22px;text-align:center;color:#65758c;font-size:10px}
+
+.error{color:var(--red);font-size:12px;margin-top:12px}
+.monitor-controls{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:15px 0}
+.monitor-controls select,.monitor-btn{background:#172235;border:1px solid var(--border);color:var(--text);padding:10px 14px;border-radius:7px;font-size:12px}
+.monitor-btn{cursor:pointer;font-weight:700}
+.monitor-btn.start{background:#12392f;border-color:#237657;color:var(--green)}
+.monitor-btn.stop{background:#401f2a;border-color:#713343;color:#ff8290}
+.monitor-btn:disabled{opacity:.45;cursor:not-allowed}
+.monitor-status{font-size:12px;color:var(--muted)}
+.monitor-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:15px}
+.monitor-stat{background:#0c1524;border:1px solid var(--border);padding:13px;border-radius:8px}
+.monitor-stat small{display:block;color:var(--muted);font-size:10px}
+.monitor-stat strong{display:block;font-size:22px;margin-top:8px}
+.packet-table{margin-top:18px}
+.packet-table .section-title{margin-bottom:12px}
+.packet-table table{min-width:600px}
+@media(max-width:850px){.monitor-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+@media(max-width:1000px){.grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:700px){
+ .sidebar{display:none}.main{padding:20px 14px}
+ .section-grid{grid-template-columns:1fr}
+ .topbar{align-items:flex-start;flex-direction:column}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+<aside class="sidebar">
+  <div class="brand">NET<span>SENTRY</span></div>
+  <div class="brand-sub">NETWORK SECURITY PLATFORM</div>
+  <div class="nav-title">MAIN MENU</div>
+  <div class="nav-item active">◈ &nbsp; Overview</div>
+  <div class="nav-item">◎ &nbsp; Network Monitoring</div>
+  <div class="nav-item">⚑ &nbsp; Security Alerts</div>
+  <div class="nav-item">▤ &nbsp; PCAP Analyzer</div>
+  <div class="nav-item">▥ &nbsp; Reports</div>
+  <div class="nav-title">SYSTEM</div>
+  <div class="nav-item">⚙ &nbsp; Settings</div>
+  <div class="sidebar-bottom">
+    <div style="color:var(--cyan);font-weight:700">NETSENTRY ENGINE</div>
+    API Connection<br>
+    <span id="side-status">Checking...</span>
+  </div>
+</aside>
+
+<main class="main">
+  <header class="topbar">
+    <div>
+      <h1>Security Overview</h1>
+      <div class="subtitle">Network Intrusion Detection & Security Monitoring</div>
+    </div>
+    <div class="status"><span class="dot" id="status-dot"></span>
+      <span id="connection">Connecting to engine...</span>
+    </div>
+  </header>
+
+  <section class="grid">
+    <div class="card">
+      <div class="card-label">TOTAL SECURITY ALERTS</div>
+      <div class="card-value cyan" id="total-alerts">—</div>
+      <div class="card-note">Recorded alerts</div>
+    </div>
+    <div class="card">
+      <div class="card-label">HIGH SEVERITY</div>
+      <div class="card-value red" id="high-alerts">—</div>
+      <div class="card-note">High severity detections</div>
+    </div>
+    <div class="card">
+      <div class="card-label">MEDIUM SEVERITY</div>
+      <div class="card-value yellow" id="medium-alerts">—</div>
+      <div class="card-note">Medium severity detections</div>
+    </div>
+    <div class="card">
+      <div class="card-label">DETECTION TYPES</div>
+      <div class="card-value green" id="detection-types">—</div>
+      <div class="card-note">Distinct alert categories</div>
+    </div>
+  </section>
+
+  <section class="section-grid">
+    <div class="card">
+      <div class="section-title">Severity Distribution</div>
+      <div class="bar-row"><span>HIGH</span><div class="bar"><div class="fill high" id="high-bar"></div></div><b id="high-count">0</b></div>
+      <div class="bar-row"><span>MEDIUM</span><div class="bar"><div class="fill medium" id="medium-bar"></div></div><b id="medium-count">0</b></div>
+      <div class="bar-row"><span>LOW</span><div class="bar"><div class="fill low" id="low-bar"></div></div><b id="low-count">0</b></div>
+    </div>
+    <div class="card">
+      <div class="section-title">Network Telemetry</div>
+      <div class="telemetry">
+        <p>Detection Engine: <span class="green">Connected to API</span></p>
+        <p>Alert Storage: <span class="cyan">JSON log</span></p>
+        <p>Live Packet Metrics: <span class="yellow">Not connected yet</span></p>
+        <p>Last API Update: <span id="last-update">Waiting...</span></p>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="card" style="margin-top:20px">
+    <div class="table-head">
+      <div>
+        <div class="section-title" style="margin-bottom:6px">Live Network Monitoring</div>
+        <div class="subtitle">Real-time packet capture and network visibility</div>
+      </div>
+      <div class="monitor-status" id="monitor-status">MONITOR STOPPED</div>
+    </div>
+
+    <div class="monitor-controls">
+      <label for="interface-select" class="card-label">Network Interface</label>
+      <select id="interface-select">
+        <option value="eth0" selected>eth0</option>
+        <option value="lo">lo</option>
+      </select>
+      <button class="monitor-btn start" id="start-monitor">Start Monitoring</button>
+      <button class="monitor-btn stop" id="stop-monitor" disabled>Stop Monitoring</button>
+    </div>
+
+    <div id="monitor-error" class="error"></div>
+
+    <div class="monitor-grid">
+      <div class="monitor-stat"><small>TOTAL PACKETS</small><strong class="cyan" id="live-packets">0</strong></div>
+      <div class="monitor-stat"><small>LIVE ALERTS</small><strong class="red" id="live-alerts">0</strong></div>
+      <div class="monitor-stat"><small>CAPTURE INTERFACE</small><strong id="live-interface" style="font-size:17px">?</strong></div>
+      <div class="monitor-stat"><small>CAPTURE STATUS</small><strong class="yellow" id="live-state" style="font-size:17px">STOPPED</strong></div>
+    </div>
+
+    <div class="packet-table">
+      <div class="section-title">Protocol Distribution</div>
+      <div class="monitor-grid">
+        <div class="monitor-stat"><small>TCP</small><strong id="protocol-tcp">0</strong></div>
+        <div class="monitor-stat"><small>UDP</small><strong id="protocol-udp">0</strong></div>
+        <div class="monitor-stat"><small>ICMP</small><strong id="protocol-icmp">0</strong></div>
+        <div class="monitor-stat"><small>OTHER</small><strong id="protocol-other">0</strong></div>
+      </div>
+    </div>
+
+    <div class="packet-table">
+      <div class="section-title">Recent Live Packets</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>TIMESTAMP</th><th>SOURCE IP</th><th>DESTINATION IP</th><th>PROTOCOL</th><th>DESTINATION PORT</th></tr></thead>
+          <tbody id="packets-body">
+            <tr><td colspan="5" class="empty">Waiting for live packets...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="card table-card">
+    <div class="table-head">
+      <div class="section-title" style="margin:0">Recent Security Alerts</div>
+      <div class="filters">
+        <button class="filter active" data-filter="ALL">All</button>
+        <button class="filter" data-filter="HIGH">High</button>
+        <button class="filter" data-filter="MEDIUM">Medium</button>
+        <button class="filter" data-filter="LOW">Low</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>TIMESTAMP</th><th>DETECTION</th><th>SEVERITY</th>
+          <th>SOURCE IP</th><th>DESTINATION IP</th><th>DETAILS</th>
+        </tr></thead>
+        <tbody id="alerts-body">
+          <tr><td colspan="6" class="empty">Loading alerts...</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="error-message" class="error"></div>
+  </section>
+  <div class="footer">NETSENTRY SECURITY PLATFORM · DEFENSIVE NETWORK MONITORING</div>
+</main>
+</div>
+
+<script>
+let allAlerts = [];
+let activeFilter = "ALL";
+
+function safe(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;",
+    '"':"&quot;", "'":"&#39;"
+  })[char]);
+}
+
+function renderAlerts() {
+  const body = document.getElementById("alerts-body");
+  const filtered = activeFilter === "ALL"
+    ? allAlerts
+    : allAlerts.filter(a => (a.severity || "").toUpperCase() === activeFilter);
+
+  if (!filtered.length) {
+    body.innerHTML = '<tr><td colspan="6" class="empty">No alerts found</td></tr>';
+    return;
+  }
+
+  body.innerHTML = filtered.map(a => {
+    const severity = safe((a.severity || "UNKNOWN").toUpperCase());
+    const date = a.timestamp ? new Date(a.timestamp).toLocaleString() : "Unknown";
+    return `<tr>
+      <td>${safe(date)}</td>
+      <td>${safe(a.type)}</td>
+      <td><span class="pill ${severity}">${severity}</span></td>
+      <td>${safe(a.source_ip)}</td>
+      <td>${safe(a.destination_ip)}</td>
+      <td>${safe(a.details)}</td>
+    </tr>`;
+  }).join("");
+}
+
+function updateBars(severity, total) {
+  ["HIGH", "MEDIUM", "LOW"].forEach(level => {
+    const count = severity[level] || 0;
+    const key = level.toLowerCase();
+    document.getElementById(key + "-count").textContent = count;
+    document.getElementById(key + "-bar").style.width =
+      total ? (count / total * 100) + "%" : "0%";
+  });
+}
+
+async function refreshDashboard() {
+  try {
+    const [statsResponse, alertsResponse] = await Promise.all([
+      fetch("/api/stats"),
+      fetch("/api/alerts?limit=100")
+    ]);
+
+    if (!statsResponse.ok || !alertsResponse.ok) {
+      throw new Error("API request failed");
+    }
+
+    const stats = await statsResponse.json();
+    const alerts = await alertsResponse.json();
+
+    document.getElementById("total-alerts").textContent = stats.total_alerts;
+    document.getElementById("high-alerts").textContent = stats.severity.HIGH || 0;
+    document.getElementById("medium-alerts").textContent = stats.severity.MEDIUM || 0;
+    document.getElementById("detection-types").textContent = Object.keys(stats.alert_types).length;
+
+    updateBars(stats.severity, stats.total_alerts);
+    allAlerts = alerts.alerts;
+    renderAlerts();
+
+    document.getElementById("connection").textContent = "ENGINE ONLINE";
+    document.getElementById("side-status").textContent = "Connected";
+    document.getElementById("last-update").textContent = new Date().toLocaleTimeString();
+    document.getElementById("error-message").textContent = "";
+    document.getElementById("status-dot").style.background = "var(--green)";
+  } catch (error) {
+    document.getElementById("connection").textContent = "API DISCONNECTED";
+    document.getElementById("side-status").textContent = "Disconnected";
+    document.getElementById("status-dot").style.background = "var(--red)";
+    document.getElementById("error-message").textContent =
+      "Unable to load dashboard data. Check that the API server is running.";
+  }
+}
+
+document.querySelectorAll(".filter").forEach(button => {
+  button.addEventListener("click", () => {
+    document.querySelectorAll(".filter").forEach(b => b.classList.remove("active"));
+    button.classList.add("active");
+    activeFilter = button.dataset.filter;
+    renderAlerts();
+  });
+});
+
+
+async function startMonitoring() {
+  const button = document.getElementById("start-monitor");
+  const errorBox = document.getElementById("monitor-error");
+  button.disabled = true;
+  errorBox.textContent = "";
+
+  try {
+    const response = await fetch("/api/monitor/start", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        interface: document.getElementById("interface-select").value
+      })
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || "Could not start monitoring");
+    await refreshMonitor();
+  } catch (error) {
+    errorBox.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function stopMonitoring() {
+  const button = document.getElementById("stop-monitor");
+  const errorBox = document.getElementById("monitor-error");
+  button.disabled = true;
+  errorBox.textContent = "";
+
+  try {
+    const response = await fetch("/api/monitor/stop", {method: "POST"});
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || "Could not stop monitoring");
+    await refreshMonitor();
+  } catch (error) {
+    errorBox.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function renderLivePackets(packets) {
+  const body = document.getElementById("packets-body");
+  if (!packets.length) {
+    body.innerHTML = '<tr><td colspan="5" class="empty">No packets captured yet</td></tr>';
+    return;
+  }
+
+  body.innerHTML = packets.map(packet => `
+    <tr>
+      <td>${safe(packet.timestamp ? new Date(packet.timestamp).toLocaleTimeString() : "?")}</td>
+      <td>${safe(packet.source_ip)}</td>
+      <td>${safe(packet.destination_ip)}</td>
+      <td>${safe(packet.protocol)}</td>
+      <td>${safe(packet.destination_port ?? "?")}</td>
+    </tr>
+  `).join("");
+}
+
+async function refreshMonitor() {
+  try {
+    const [statusResponse, packetsResponse] = await Promise.all([
+      fetch("/api/monitor/status"),
+      fetch("/api/monitor/packets?limit=10")
+    ]);
+
+    if (!statusResponse.ok || !packetsResponse.ok) {
+      throw new Error("Monitor API request failed");
+    }
+
+    const status = await statusResponse.json();
+    const packetData = await packetsResponse.json();
+
+    document.getElementById("monitor-status").textContent =
+      status.running ? "? MONITORING ACTIVE" : "? MONITOR STOPPED";
+    document.getElementById("monitor-status").style.color =
+      status.running ? "var(--green)" : "var(--muted)";
+
+    document.getElementById("live-packets").textContent = status.total_packets ?? 0;
+    document.getElementById("live-alerts").textContent = status.live_alerts ?? 0;
+    document.getElementById("live-interface").textContent = status.interface || "?";
+    document.getElementById("live-state").textContent = status.running ? "RUNNING" : "STOPPED";
+
+    const protocols = status.protocols || {};
+    ["TCP", "UDP", "ICMP", "OTHER"].forEach(protocol => {
+      document.getElementById("protocol-" + protocol.toLowerCase()).textContent =
+        protocols[protocol] || 0;
+    });
+
+    document.getElementById("start-monitor").disabled = status.running;
+    document.getElementById("stop-monitor").disabled = !status.running;
+    document.getElementById("interface-select").disabled = status.running;
+
+    renderLivePackets(packetData.packets || []);
+  } catch (error) {
+    document.getElementById("monitor-error").textContent =
+      "Unable to refresh live monitoring data: " + error.message;
+  }
+}
+
+document.getElementById("start-monitor").addEventListener("click", startMonitoring);
+document.getElementById("stop-monitor").addEventListener("click", stopMonitoring);
+
+refreshDashboard();
+refreshMonitor();
+setInterval(refreshDashboard, 10000);
+setInterval(refreshMonitor, 2000);
+
+</script>
+</body>
+</html>

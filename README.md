@@ -1,68 +1,62 @@
-# NIDS Engine
-Network Intrusion Detection System
+	# NetSentry
+## Network Intrusion Detection System
 
-A Python-based defensive Network Intrusion Detection System built with Scapy.
+A defensive Python-based Network Intrusion Detection System built with Scapy.
 
 ## Features
-- TCP, UDP, and ICMP packet analysis
-- TCP Port Scan detection
-- High TCP SYN rate detection
-- ICMP traffic rate detection
+- TCP, UDP, and ICMP analysis
+- TCP port scan detection
+- SYN and ICMP rate detection
 - Offline PCAP analysis
+- Live packet capture using dumpcap
 - Configurable detection thresholds
-- Security alerts in LOG and JSON formats
-- Command-line interface
-- Automated testing
-
-## Architecture
-
-Network Traffic / PCAP
-        |
-        v
-  Packet Analyzer
-        |
-        v
-  Detection Engine
-        |
-        v
-    Alert Logger
-      /     \
- alerts.log  alerts.json
+- JSON and LOG security alerts
+- FastAPI REST API
+- SOC-style web dashboard
 
 ## Installation
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements-dev.txt
+pip install -r requirements.txt
 ```
+## Live Capture
+Requires Linux and dumpcap with suitable capture permissions.
 
-## Usage
 ```bash
-python -m src.nids.main --pcap data/pcap/test_scan.pcap
+sudo apt install wireshark-common
+sudo usermod -aG wireshark "$USER"
 ```
+## Run
+```bash
+uvicorn src.nids.api:app --host 127.0.0.1 --port 8000
+```
+Dashboard: http://127.0.0.1:8000/
+
+## API
+- GET /api/health
+- GET /api/alerts
+- GET /api/stats
+- GET /api/monitor/status
+- POST /api/monitor/start
+- POST /api/monitor/stop
+- GET /api/monitor/packets
 
 ## Testing
 ```bash
 PYTHONPATH=. python -m pytest -v
 ```
+Latest recorded test result: 26 passed.
 
-Current test suite: 26 tests passed.
+Live capture was validated on the local loopback interface, including packet detection and alert generation.
 
 ## Performance
-Synthetic Detection Engine benchmark:
+Synthetic benchmark:
 - 10,000 packets: 186,165 packets/sec
 - 100,000 packets: 480,336 packets/sec
 - 500,000 packets: 545,271 packets/sec
 
-These are synthetic measurements, not real-world network capture throughput.
-
-## Project Status
-- Packet Analysis: Implemented
-- Detection Engine: Implemented
-- Alert Logging: Implemented
-- Offline PCAP Analysis: Tested
-- CLI and Configuration: Implemented
-- Live Capture: Requires further validation
+These are synthetic measurements, not real-world capture throughput.
 
 ## Limitations
 Educational defensive security prototype. Not production-ready.
