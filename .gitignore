@@ -24,3 +24,21 @@ logs/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Packet captures (keep sample fixture tracked)
+*.pcap
+*.pcapng
+*.cap
+!data/pcap/test_scan.pcap
+
+# Reports and temporary/backup files
+reports/
+*.bak
+*.tmp
+*.swp
+*~

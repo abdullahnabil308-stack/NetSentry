@@ -1,4 +1,4 @@
-	# NetSentry
+# NetSentry
 ## Network Intrusion Detection System
 
 A defensive Python-based Network Intrusion Detection System built with Scapy.
@@ -46,7 +46,7 @@ Dashboard: http://127.0.0.1:8000/
 ```bash
 PYTHONPATH=. python -m pytest -v
 ```
-Latest recorded test result: 26 passed.
+Latest verified test result: 34 passed.
 
 Live capture was validated on the local loopback interface, including packet detection and alert generation.
 

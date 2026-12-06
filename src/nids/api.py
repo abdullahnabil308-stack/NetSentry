@@ -10,7 +10,7 @@ from scapy.all import get_if_list
 from scapy.error import Scapy_Exception
 
 from .config import load_config
-from .live_monitor import LiveMonitor
+from .live_monitor import LiveMonitor, MonitorConflictError
 from .logger import AlertLogger
 
 
@@ -120,6 +120,12 @@ def monitor_status():
 def start_monitor(request: MonitorStartRequest):
     interface = request.interface.strip()
 
+    if not interface:
+        raise HTTPException(
+            status_code=400,
+            detail="Network interface cannot be empty"
+        )
+
     if interface not in get_if_list():
         raise HTTPException(
             status_code=400,
@@ -129,11 +135,17 @@ def start_monitor(request: MonitorStartRequest):
     try:
         return monitor.start(interface)
 
-    except RuntimeError as error:
+    except MonitorConflictError as error:
         raise HTTPException(status_code=409, detail=str(error))
 
-    except (OSError, Scapy_Exception, ValueError) as error:
+    except (FileNotFoundError, PermissionError, OSError) as error:
+        raise HTTPException(status_code=500, detail=str(error))
+
+    except (Scapy_Exception, ValueError) as error:
         raise HTTPException(status_code=400, detail=str(error))
+
+    except RuntimeError as error:
+        raise HTTPException(status_code=409, detail=str(error))
 
 
 @app.post("/api/monitor/stop")
@@ -141,7 +153,7 @@ def stop_monitor():
     try:
         return monitor.stop()
 
-    except (OSError, Scapy_Exception) as error:
+    except (OSError, Scapy_Exception, RuntimeError) as error:
         raise HTTPException(status_code=500, detail=str(error))
 
 
@@ -149,10 +161,7 @@ def stop_monitor():
 def monitor_packets(
     limit: int = Query(default=50, ge=1, le=50)
 ):
-    return {
-        "total_packets": monitor.get_status()["total_packets"],
-        "packets": monitor.get_recent_packets(limit)
-    }
+    return monitor.get_packets_snapshot(limit)
 
 
 app.mount(

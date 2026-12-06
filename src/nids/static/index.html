@@ -164,7 +164,7 @@ tbody tr:hover{background:#142033}
       <div class="telemetry">
         <p>Detection Engine: <span class="green">Connected to API</span></p>
         <p>Alert Storage: <span class="cyan">JSON log</span></p>
-        <p>Live Packet Metrics: <span class="yellow">Not connected yet</span></p>
+        <p>Live Packet Metrics: <span class="yellow" id="live-telemetry-state">STOPPED</span></p>
         <p>Last API Update: <span id="last-update">Waiting...</span></p>
       </div>
     </div>
@@ -252,6 +252,109 @@ tbody tr:hover{background:#142033}
 <script>
 let allAlerts = [];
 let activeFilter = "ALL";
+let dashboardRefreshing = false;
+let monitorRefreshing = false;
+
+const MONITOR_STATE_META = {
+  STARTING: {
+    badge: "STARTING...",
+    color: "var(--yellow)",
+    stateClass: "yellow",
+    startDisabled: true,
+    stopDisabled: false,
+    ifaceDisabled: true
+  },
+  RUNNING: {
+    badge: "MONITORING ACTIVE",
+    color: "var(--green)",
+    stateClass: "green",
+    startDisabled: true,
+    stopDisabled: false,
+    ifaceDisabled: true
+  },
+  STOPPING: {
+    badge: "STOPPING...",
+    color: "var(--yellow)",
+    stateClass: "yellow",
+    startDisabled: true,
+    stopDisabled: true,
+    ifaceDisabled: true
+  },
+  STOPPED: {
+    badge: "MONITOR STOPPED",
+    color: "var(--muted)",
+    stateClass: "yellow",
+    startDisabled: false,
+    stopDisabled: true,
+    ifaceDisabled: false
+  },
+  ERROR: {
+    badge: "MONITOR ERROR",
+    color: "var(--red)",
+    stateClass: "red",
+    startDisabled: false,
+    stopDisabled: true,
+    ifaceDisabled: false
+  }
+};
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 5000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function resolveMonitorState(status) {
+  const rawState = (status && status.state ? String(status.state) : "").toUpperCase();
+  if (MONITOR_STATE_META[rawState]) {
+    return rawState;
+  }
+  return status && status.running ? "RUNNING" : "STOPPED";
+}
+
+function applyMonitorStatus(status) {
+  const state = resolveMonitorState(status);
+  const meta = MONITOR_STATE_META[state];
+
+  const statusBadge = document.getElementById("monitor-status");
+  statusBadge.textContent = meta.badge;
+  statusBadge.style.color = meta.color;
+
+  document.getElementById("live-packets").textContent = status.total_packets ?? 0;
+  document.getElementById("live-alerts").textContent = status.live_alerts ?? 0;
+  document.getElementById("live-interface").textContent = status.interface || "?";
+
+  const liveStateEl = document.getElementById("live-state");
+  liveStateEl.textContent = state;
+  liveStateEl.className = meta.stateClass;
+
+  const telemetryStateEl = document.getElementById("live-telemetry-state");
+  if (telemetryStateEl) {
+    telemetryStateEl.textContent = state;
+    telemetryStateEl.className = meta.stateClass;
+  }
+
+  const protocols = status.protocols || {};
+  ["TCP", "UDP", "ICMP", "OTHER"].forEach(protocol => {
+    document.getElementById("protocol-" + protocol.toLowerCase()).textContent =
+      protocols[protocol] || 0;
+  });
+
+  document.getElementById("start-monitor").disabled = meta.startDisabled;
+  document.getElementById("stop-monitor").disabled = meta.stopDisabled;
+  document.getElementById("interface-select").disabled = meta.ifaceDisabled;
+
+  const errorBox = document.getElementById("monitor-error");
+  if (state === "ERROR") {
+    errorBox.textContent = status.last_error || "Live monitoring encountered an error.";
+  } else if (state === "STARTING" || state === "RUNNING") {
+    errorBox.textContent = "";
+  }
+}
 
 function safe(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -296,10 +399,12 @@ function updateBars(severity, total) {
 }
 
 async function refreshDashboard() {
+  if (dashboardRefreshing) return;
+  dashboardRefreshing = true;
   try {
     const [statsResponse, alertsResponse] = await Promise.all([
-      fetch("/api/stats"),
-      fetch("/api/alerts?limit=100")
+      fetchWithTimeout("/api/stats"),
+      fetchWithTimeout("/api/alerts?limit=100")
     ]);
 
     if (!statsResponse.ok || !alertsResponse.ok) {
@@ -329,6 +434,8 @@ async function refreshDashboard() {
     document.getElementById("status-dot").style.background = "var(--red)";
     document.getElementById("error-message").textContent =
       "Unable to load dashboard data. Check that the API server is running.";
+  } finally {
+    dashboardRefreshing = false;
   }
 }
 
@@ -343,44 +450,62 @@ document.querySelectorAll(".filter").forEach(button => {
 
 
 async function startMonitoring() {
-  const button = document.getElementById("start-monitor");
+  const startBtn = document.getElementById("start-monitor");
   const errorBox = document.getElementById("monitor-error");
-  button.disabled = true;
+  startBtn.disabled = true;
   errorBox.textContent = "";
 
   try {
-    const response = await fetch("/api/monitor/start", {
+    const response = await fetchWithTimeout("/api/monitor/start", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({
         interface: document.getElementById("interface-select").value
       })
-    });
+    }, 10000);
     const result = await response.json();
     if (!response.ok) throw new Error(result.detail || "Could not start monitoring");
+    applyMonitorStatus(result);
     await refreshMonitor();
   } catch (error) {
-    errorBox.textContent = error.message;
-  } finally {
-    button.disabled = false;
+    errorBox.textContent = error.name === "AbortError"
+      ? "Start monitoring request timed out."
+      : error.message;
+    await refreshMonitor();
   }
 }
 
 async function stopMonitoring() {
-  const button = document.getElementById("stop-monitor");
+  const stopBtn = document.getElementById("stop-monitor");
   const errorBox = document.getElementById("monitor-error");
-  button.disabled = true;
+  stopBtn.disabled = true;
   errorBox.textContent = "";
 
+  applyMonitorStatus({
+    state: "STOPPING",
+    running: false,
+    interface: document.getElementById("live-interface").textContent === "?" ? null : document.getElementById("live-interface").textContent,
+    total_packets: Number(document.getElementById("live-packets").textContent) || 0,
+    live_alerts: Number(document.getElementById("live-alerts").textContent) || 0,
+    protocols: {
+      TCP: Number(document.getElementById("protocol-tcp").textContent) || 0,
+      UDP: Number(document.getElementById("protocol-udp").textContent) || 0,
+      ICMP: Number(document.getElementById("protocol-icmp").textContent) || 0,
+      OTHER: Number(document.getElementById("protocol-other").textContent) || 0
+    }
+  });
+
   try {
-    const response = await fetch("/api/monitor/stop", {method: "POST"});
+    const response = await fetchWithTimeout("/api/monitor/stop", {method: "POST"}, 10000);
     const result = await response.json();
     if (!response.ok) throw new Error(result.detail || "Could not stop monitoring");
+    applyMonitorStatus(result);
     await refreshMonitor();
   } catch (error) {
-    errorBox.textContent = error.message;
-  } finally {
-    button.disabled = false;
+    errorBox.textContent = error.name === "AbortError"
+      ? "Stop monitoring request timed out."
+      : error.message;
+    await refreshMonitor();
   }
 }
 
@@ -403,10 +528,12 @@ function renderLivePackets(packets) {
 }
 
 async function refreshMonitor() {
+  if (monitorRefreshing) return;
+  monitorRefreshing = true;
   try {
     const [statusResponse, packetsResponse] = await Promise.all([
-      fetch("/api/monitor/status"),
-      fetch("/api/monitor/packets?limit=10")
+      fetchWithTimeout("/api/monitor/status"),
+      fetchWithTimeout("/api/monitor/packets?limit=10")
     ]);
 
     if (!statusResponse.ok || !packetsResponse.ok) {
@@ -416,30 +543,20 @@ async function refreshMonitor() {
     const status = await statusResponse.json();
     const packetData = await packetsResponse.json();
 
-    document.getElementById("monitor-status").textContent =
-      status.running ? "? MONITORING ACTIVE" : "? MONITOR STOPPED";
-    document.getElementById("monitor-status").style.color =
-      status.running ? "var(--green)" : "var(--muted)";
-
-    document.getElementById("live-packets").textContent = status.total_packets ?? 0;
-    document.getElementById("live-alerts").textContent = status.live_alerts ?? 0;
-    document.getElementById("live-interface").textContent = status.interface || "?";
-    document.getElementById("live-state").textContent = status.running ? "RUNNING" : "STOPPED";
-
-    const protocols = status.protocols || {};
-    ["TCP", "UDP", "ICMP", "OTHER"].forEach(protocol => {
-      document.getElementById("protocol-" + protocol.toLowerCase()).textContent =
-        protocols[protocol] || 0;
-    });
-
-    document.getElementById("start-monitor").disabled = status.running;
-    document.getElementById("stop-monitor").disabled = !status.running;
-    document.getElementById("interface-select").disabled = status.running;
-
+    applyMonitorStatus(status);
+    const errorBox = document.getElementById("monitor-error");
+    if (resolveMonitorState(status) !== "ERROR" &&
+        errorBox.textContent.startsWith("Unable to refresh live monitoring data:")) {
+      errorBox.textContent = "";
+    }
     renderLivePackets(packetData.packets || []);
   } catch (error) {
     document.getElementById("monitor-error").textContent =
-      "Unable to refresh live monitoring data: " + error.message;
+      "Unable to refresh live monitoring data: " + (
+        error.name === "AbortError" ? "Request timed out" : error.message
+      );
+  } finally {
+    monitorRefreshing = false;
   }
 }
 
